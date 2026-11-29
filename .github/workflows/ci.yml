@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test-and-lint:
+    name: Lint & Test (macOS)
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Python version
+        run: python3 --version
+
+      - name: Lint info.plist and Alfred UI bundles
+        run: |
+          plutil -lint .workflow/info.plist
+          shopt -s nullglob
+          for ui in .workflow/*.alfredui/ui.json; do
+            echo "Checking ${ui}"
+            python3 -m json.tool "${ui}" >/dev/null
+          done
+
+      - name: Run unit tests
+        run: make test
+
+      - name: Verify workflow archive packaging
+        run: |
+          WORKFLOW_NAME="$(/usr/libexec/PlistBuddy -c 'Print :name' .workflow/info.plist)"
+          SAFE_NAME="$(printf '%s' "${WORKFLOW_NAME}" | tr ' /' '--' | tr -cd 'A-Za-z0-9._-')"
+          mkdir -p dist
+          (cd .workflow && zip -r "../dist/${SAFE_NAME}-ci.alfredworkflow" . \
+            -x '*.DS_Store' '*/__pycache__/*' '*.pyc' 'test_*.py')
+          unzip -l "dist/${SAFE_NAME}-ci.alfredworkflow" | grep -q "info.plist"
+          shopt -s nullglob
+          for ui in .workflow/*.alfredui/ui.json; do
+            rel="${ui#.workflow/}"
+            unzip -l "dist/${SAFE_NAME}-ci.alfredworkflow" | grep -q "${rel}"
+          done

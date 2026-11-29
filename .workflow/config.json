@@ -1,0 +1,6 @@
+{
+  "session_glob": "~/Library/Application Support/Yab/session-*.json",
+  "yab_path": "~/.local/bin/yab",
+  "max_results": 1000,
+  "app_path": "/Applications/Yab.app"
+}

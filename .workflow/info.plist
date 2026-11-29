@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>bundleid</key>
+	<string>com.kiahcu.alfred-yab</string>
+	<key>category</key>
+	<string>Tools</string>
+	<key>connections</key>
+	<dict>
+		<key>1565062F-A5F6-479C-9403-90B383FC3518</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>9E3A6B7C-4D21-4F8E-9C12-6A7B8C9D0E1F</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>CA913F3E-5AA5-48A6-9589-DA8B49E70707</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>9E3A6B7C-4D21-4F8E-9C12-6A7B8C9D0E1F</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+	</dict>
+	<key>createdby</key>
+	<string>KAI CHU CHUNG</string>
+	<key>description</key>
+	<string>An Alfred workflow to interact with Yab browser's tab and space</string>
+	<key>disabled</key>
+	<false/>
+	<key>name</key>
+	<string>Yab Tabs and Spaces</string>
+	<key>objects</key>
+	<array>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>argumenttype</key>
+				<integer>1</integer>
+				<key>keyword</key>
+				<string>tabs</string>
+				<key>subtext</key>
+				<string>Search and switch Yab tabs across spaces</string>
+				<key>text</key>
+				<string>Search Yab Tab</string>
+				<key>withspace</key>
+				<true/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.input.keyword</string>
+			<key>uid</key>
+			<string>CA913F3E-5AA5-48A6-9589-DA8B49E70707</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>action</key>
+				<integer>0</integer>
+				<key>argument</key>
+				<integer>0</integer>
+				<key>focusedappvariable</key>
+				<false/>
+				<key>focusedappvariablename</key>
+				<string></string>
+				<key>hotkey</key>
+				<integer>11</integer>
+				<key>hotmod</key>
+				<integer>1572864</integer>
+				<key>hotstring</key>
+				<string>B</string>
+				<key>leftcursor</key>
+				<false/>
+				<key>modsmode</key>
+				<integer>0</integer>
+				<key>relatedAppsMode</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.trigger.hotkey</string>
+			<key>uid</key>
+			<string>1565062F-A5F6-479C-9403-90B383FC3518</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>launchmode</key>
+				<integer>0</integer>
+				<key>path</key>
+				<string>yabtabs.alfredui</string>
+				<key>stackview</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.userinterface.alfredui</string>
+			<key>uid</key>
+			<string>9E3A6B7C-4D21-4F8E-9C12-6A7B8C9D0E1F</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+	</array>
+	<key>readme</key>
+	<string># Yab Tabs and Spaces
+
+Keyboard-first Alfred 6 UI workflow to search, filter, sort, and switch tabs across all Yab Spaces.
+
+## Requirements
+- Yab installed with CLI (`yab`)
+- Enable: Yab › Settings › Developers › "Let agents use Yab"
+
+## Triggers
+- Keyword: `tabs`
+- Hotkey: Assign your own custom hotkey in the workflow editor
+
+## Keyboard Shortcuts
+- `↑` / `↓`: Select tab
+- `↩` / `⌘↩`: Switch Space and focus tab
+- `⌘C` / `⌃↩`: Copy tab URL
+- `⌃0`: All Spaces
+- `⌃1`–`⌃9`: Filter by Space 1–9
+- `⌘[` / `⌘]`: Previous / Next Space
+- `⌘1`–`⌘4`: Filter by Type (All Types, Pinned, Kept, Tabs)
+- `⌘⌥[` / `⌘⌥]`: Previous / Next Type
+- `⌘S`: Cycle Sort mode
+- `⌘⌥1`–`⌘⌥4`: Direct Sort (Time ↓, Time ↑, A–Z, Z–A)
+- `⌘R`: Reload Yab tabs
+
+## Configuration
+- **Default Sort**: Sets the initial sort order every time you open the switcher.</string>
+	<key>uidata</key>
+	<dict>
+		<key>1565062F-A5F6-479C-9403-90B383FC3518</key>
+		<dict>
+			<key>xpos</key>
+			<real>110</real>
+			<key>ypos</key>
+			<real>150</real>
+		</dict>
+		<key>9E3A6B7C-4D21-4F8E-9C12-6A7B8C9D0E1F</key>
+		<dict>
+			<key>xpos</key>
+			<real>360</real>
+			<key>ypos</key>
+			<real>220</real>
+		</dict>
+		<key>CA913F3E-5AA5-48A6-9589-DA8B49E70707</key>
+		<dict>
+			<key>xpos</key>
+			<real>110</real>
+			<key>ypos</key>
+			<real>290</real>
+		</dict>
+	</dict>
+	<key>userconfigurationconfig</key>
+	<array>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>recent_desc</string>
+				<key>pairs</key>
+				<array>
+					<array>
+						<string>Time ↓ (Newest first)</string>
+						<string>recent_desc</string>
+					</array>
+					<array>
+						<string>Time ↑ (Oldest first)</string>
+						<string>recent_asc</string>
+					</array>
+					<array>
+						<string>A–Z (Title ascending)</string>
+						<string>title_asc</string>
+					</array>
+					<array>
+						<string>Z–A (Title descending)</string>
+						<string>title_desc</string>
+					</array>
+				</array>
+			</dict>
+			<key>description</key>
+			<string>Default sort order when opening the Yab tab switcher</string>
+			<key>label</key>
+			<string>Default Sort</string>
+			<key>type</key>
+			<string>popupbutton</string>
+			<key>variable</key>
+			<string>default_sort</string>
+		</dict>
+	</array>
+	<key>version</key>
+	<string>0.0.0-dev</string>
+	<key>webaddress</key>
+	<string>https://github.com/cage1016/alfred-yab</string>
+</dict>
+</plist>

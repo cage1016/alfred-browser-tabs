@@ -1,0 +1,686 @@
+{
+  "bundleid": "com.kiahcu.alfred-yab.ui",
+  "iconpath": "../icon.png",
+  "variablesconfig": {
+    "initial_query": { "src": "args[0]", "default": "" },
+    "default_sort": { "src": "variable", "default": "recent_desc", "scriptenv": true }
+  },
+  "variables": {
+    "focus_selected": [
+      {
+        "type": "json",
+        "variables": {
+          "sel_title": "{value:tabs.selected.title}",
+          "sel_space_label": "{value:tabs.selected.space_label}"
+        },
+        "src": {
+          "update": {
+            "ids": {
+              "status_label": {
+                "text": "Switching to {var:sel_space_label} and focusing “{var:sel_title}”...",
+                "colour": "systemBlueColor"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "script",
+        "src": "scripts/focus",
+        "async": true,
+        "args": [
+          "{value:tabs.selected.space}",
+          "{value:tabs.selected.tab_id}",
+          "{value:tabs.selected.title}",
+          "{value:tabs.selected.space_label}"
+        ]
+      }
+    ],
+    "copy_selected_url": {
+      "type": "json",
+      "variables": {
+        "selected_url": "{value:tabs.selected.url}"
+      },
+      "src": {
+        "copy": {
+          "type": "url",
+          "src": "{var:selected_url}"
+        },
+        "update": {
+          "ids": {
+            "status_label": {
+              "text": "Copied URL: {var:selected_url}",
+              "colour": "systemGreenColor"
+            }
+          }
+        }
+      }
+    },
+    "reload_tabs": [
+      {
+        "type": "json",
+        "src": {
+          "update": {
+            "ids": {
+              "status_label": {
+                "text": "Reloading Yab tabs...",
+                "colour": "secondaryLabelColor"
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "script",
+        "src": "scripts/load",
+        "async": true,
+        "args": [
+          "{value:space_picker.selected.value}",
+          "{value:type_picker.selected.value}",
+          "{value:sort_picker.selected.value}"
+        ]
+      }
+    ]
+  },
+  "window": {
+    "id": "main",
+    "title": "Yab Tabs and Spaces",
+    "size": { "width": 720, "height": 520 },
+    "padding": 10,
+    "root": {
+      "id": "root_view",
+      "type": "view",
+      "layout": "border",
+      "spacing": 8,
+      "events": [
+        {
+          "triggers": ["launched"],
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": ["ALL", "ALL", "{var:default_sort}"]
+          }
+        }
+      ],
+      "shortcuts": [
+        {
+          "shortcut": "↓",
+          "action": { "type": "function", "src": "tabs", "args": "selectnext" }
+        },
+        {
+          "shortcut": "↑",
+          "action": { "type": "function", "src": "tabs", "args": "selectprevious" }
+        },
+        {
+          "shortcut": "↩",
+          "action": "{var:focus_selected}"
+        },
+        {
+          "shortcut": "⌘↩",
+          "action": "{var:focus_selected}"
+        },
+        {
+          "shortcut": "⌘C",
+          "action": "{var:copy_selected_url}"
+        },
+        {
+          "shortcut": "⌃↩",
+          "action": "{var:copy_selected_url}"
+        },
+        {
+          "shortcut": "⌘[",
+          "action": [
+            { "type": "function", "src": "space_picker", "args": "selectprevious" },
+            {
+              "type": "script",
+              "src": "scripts/load",
+              "async": true,
+              "args": [
+                "{value:space_picker.selected.value}",
+                "{value:type_picker.selected.value}",
+                "{value:sort_picker.selected.value}"
+              ]
+            }
+          ]
+        },
+        {
+          "shortcut": "⌘]",
+          "action": [
+            { "type": "function", "src": "space_picker", "args": "selectnext" },
+            {
+              "type": "script",
+              "src": "scripts/load",
+              "async": true,
+              "args": [
+                "{value:space_picker.selected.value}",
+                "{value:type_picker.selected.value}",
+                "{value:sort_picker.selected.value}"
+              ]
+            }
+          ]
+        },
+        {
+          "shortcut": "⌘⌥[",
+          "action": [
+            { "type": "function", "src": "type_picker", "args": "selectprevious" },
+            {
+              "type": "script",
+              "src": "scripts/load",
+              "async": true,
+              "args": [
+                "{value:space_picker.selected.value}",
+                "{value:type_picker.selected.value}",
+                "{value:sort_picker.selected.value}"
+              ]
+            }
+          ]
+        },
+        {
+          "shortcut": "⌘⌥]",
+          "action": [
+            { "type": "function", "src": "type_picker", "args": "selectnext" },
+            {
+              "type": "script",
+              "src": "scripts/load",
+              "async": true,
+              "args": [
+                "{value:space_picker.selected.value}",
+                "{value:type_picker.selected.value}",
+                "{value:sort_picker.selected.value}"
+              ]
+            }
+          ]
+        },
+        {
+          "shortcut": "⌘1",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": ["{value:space_picker.selected.value}", "ALL", "{value:sort_picker.selected.value}"]
+          }
+        },
+        {
+          "shortcut": "⌘2",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": ["{value:space_picker.selected.value}", "pinned", "{value:sort_picker.selected.value}"]
+          }
+        },
+        {
+          "shortcut": "⌘3",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": ["{value:space_picker.selected.value}", "kept", "{value:sort_picker.selected.value}"]
+          }
+        },
+        {
+          "shortcut": "⌘4",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": ["{value:space_picker.selected.value}", "tab", "{value:sort_picker.selected.value}"]
+          }
+        },
+        {
+          "shortcut": "⌃0",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": ["ALL", "{value:type_picker.selected.value}", "{value:sort_picker.selected.value}"]
+          }
+        },
+        {
+          "shortcut": "⌃1",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": ["INDEX:1", "{value:type_picker.selected.value}", "{value:sort_picker.selected.value}"]
+          }
+        },
+        {
+          "shortcut": "⌃2",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": ["INDEX:2", "{value:type_picker.selected.value}", "{value:sort_picker.selected.value}"]
+          }
+        },
+        {
+          "shortcut": "⌃3",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": ["INDEX:3", "{value:type_picker.selected.value}", "{value:sort_picker.selected.value}"]
+          }
+        },
+        {
+          "shortcut": "⌃4",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": ["INDEX:4", "{value:type_picker.selected.value}", "{value:sort_picker.selected.value}"]
+          }
+        },
+        {
+          "shortcut": "⌃5",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": ["INDEX:5", "{value:type_picker.selected.value}", "{value:sort_picker.selected.value}"]
+          }
+        },
+        {
+          "shortcut": "⌃6",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": ["INDEX:6", "{value:type_picker.selected.value}", "{value:sort_picker.selected.value}"]
+          }
+        },
+        {
+          "shortcut": "⌃7",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": ["INDEX:7", "{value:type_picker.selected.value}", "{value:sort_picker.selected.value}"]
+          }
+        },
+        {
+          "shortcut": "⌃8",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": ["INDEX:8", "{value:type_picker.selected.value}", "{value:sort_picker.selected.value}"]
+          }
+        },
+        {
+          "shortcut": "⌃9",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": ["INDEX:9", "{value:type_picker.selected.value}", "{value:sort_picker.selected.value}"]
+          }
+        },
+        {
+          "shortcut": "⌘S",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": [
+              "{value:space_picker.selected.value}",
+              "{value:type_picker.selected.value}",
+              "NEXT",
+              "{value:sort_picker.selected.value}"
+            ]
+          }
+        },
+        {
+          "shortcut": "⌘⌥1",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": [
+              "{value:space_picker.selected.value}",
+              "{value:type_picker.selected.value}",
+              "recent_desc"
+            ]
+          }
+        },
+        {
+          "shortcut": "⌘⌥2",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": [
+              "{value:space_picker.selected.value}",
+              "{value:type_picker.selected.value}",
+              "recent_asc"
+            ]
+          }
+        },
+        {
+          "shortcut": "⌘⌥3",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": [
+              "{value:space_picker.selected.value}",
+              "{value:type_picker.selected.value}",
+              "title_asc"
+            ]
+          }
+        },
+        {
+          "shortcut": "⌘⌥4",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": [
+              "{value:space_picker.selected.value}",
+              "{value:type_picker.selected.value}",
+              "title_desc"
+            ]
+          }
+        },
+        {
+          "shortcut": "⌘R",
+          "action": "{var:reload_tabs}"
+        }
+      ],
+      "components": [
+        {
+          "id": "header",
+          "type": "view",
+          "layout": "border",
+          "spacing": 8,
+          "constraints": { "region": "top" },
+          "components": [
+            {
+              "id": "query",
+              "type": "textfield",
+              "text": "{var:initial_query}",
+              "placeholder": "Search Yab tabs across spaces...",
+              "focus": true,
+              "bordered": false,
+              "focusring": false,
+              "font": { "size": "large" },
+              "constraints": { "region": "centre" },
+              "events": [
+                {
+                  "triggers": ["changed"],
+                  "action": {
+                    "type": "function",
+                    "src": "tabs",
+                    "args": ["filterdata", "selectfirst"]
+                  }
+                },
+                {
+                  "triggers": ["actioned"],
+                  "action": "{var:focus_selected}"
+                }
+              ]
+            },
+            {
+              "id": "header_filters",
+              "type": "view",
+              "layout": "inline",
+              "direction": "horizontal",
+              "spacing": 6,
+              "constraints": { "region": "right", "position": "centre" },
+              "components": [
+                {
+                  "id": "sort_picker",
+                  "type": "picker",
+                  "selected": "{var:default_sort}",
+                  "items": [
+                    { "text": "Time ↓  ⌘⌥1", "value": "recent_desc" },
+                    { "text": "Time ↑  ⌘⌥2", "value": "recent_asc" },
+                    { "text": "A–Z  ⌘⌥3", "value": "title_asc" },
+                    { "text": "Z–A  ⌘⌥4", "value": "title_desc" }
+                  ],
+                  "events": [
+                    {
+                      "triggers": ["changed"],
+                      "action": {
+                        "type": "script",
+                        "src": "scripts/load",
+                        "async": true,
+                        "args": [
+                          "{value:space_picker.selected.value}",
+                          "{value:type_picker.selected.value}",
+                          "{value:sort_picker.selected.value}"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "type_picker",
+                  "type": "picker",
+                  "selected": "ALL",
+                  "items": [
+                    { "text": "All Types  ⌘1", "value": "ALL" },
+                    { "text": "Pinned  ⌘2", "value": "pinned" },
+                    { "text": "Kept  ⌘3", "value": "kept" },
+                    { "text": "Tabs  ⌘4", "value": "tab" }
+                  ],
+                  "events": [
+                    {
+                      "triggers": ["changed"],
+                      "action": {
+                        "type": "script",
+                        "src": "scripts/load",
+                        "async": true,
+                        "args": [
+                          "{value:space_picker.selected.value}",
+                          "{value:type_picker.selected.value}",
+                          "{value:sort_picker.selected.value}"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "space_picker",
+                  "type": "picker",
+                  "selected": "ALL",
+                  "items": [
+                    { "text": "All Spaces  ⌃0", "value": "ALL" }
+                  ],
+                  "events": [
+                    {
+                      "triggers": ["changed"],
+                      "action": {
+                        "type": "script",
+                        "src": "scripts/load",
+                        "async": true,
+                        "args": [
+                          "{value:space_picker.selected.value}",
+                          "{value:type_picker.selected.value}",
+                          "{value:sort_picker.selected.value}"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "tabs",
+          "type": "dataview",
+          "cols": 1,
+          "spacing": 2,
+          "placeholder": "Loading Yab tabs...",
+          "constraints": { "region": "centre", "size": { "height": 380 } },
+          "behaviour": {
+            "selection": {
+              "wrap": "vertical",
+              "allowempty": false
+            }
+          },
+          "cell": {
+            "height": 48,
+            "init": {
+              "row_bg.background": null,
+              "status_icon.contenttintcolour": "secondaryLabelColor",
+              "row_icon.contenttintcolour": "secondaryLabelColor",
+              "title.colour": "labelColor",
+              "url_label.colour": "secondaryLabelColor",
+              "space_badge.colour": "secondaryLabelColor"
+            },
+            "selected": {
+              "row_bg.background": "alfredSelectedResultBackgroundColor",
+              "status_icon.contenttintcolour": "alfredSelectedResultTextColor",
+              "row_icon.contenttintcolour": "alfredSelectedResultTextColor",
+              "title.colour": "alfredSelectedResultTextColor",
+              "url_label.colour": "alfredSelectedResultTextColor",
+              "space_badge.colour": "alfredSelectedResultTextColor"
+            },
+            "root": {
+              "id": "row_bg",
+              "type": "view",
+              "layout": "border",
+              "padding": 6,
+              "spacing": 10,
+              "cornerradius": 6,
+              "events": [
+                {
+                  "triggers": ["doubleclicked"],
+                  "action": "{var:focus_selected}"
+                }
+              ],
+              "menu": [
+                {
+                  "type": "text",
+                  "text": "Focus Tab",
+                  "action": "{var:focus_selected}"
+                },
+                {
+                  "type": "text",
+                  "text": "Copy URL",
+                  "action": "{var:copy_selected_url}"
+                }
+              ],
+              "components": [
+                {
+                  "id": "row_icons",
+                  "type": "view",
+                  "layout": "inline",
+                  "direction": "horizontal",
+                  "spacing": 8,
+                  "constraints": {
+                    "region": "left",
+                    "position": "centre"
+                  },
+                  "components": [
+                    {
+                      "id": "status_icon",
+                      "type": "imageview",
+                      "resize": "fit",
+                      "contenttintcolour": "secondaryLabelColor",
+                      "image": { "type": "symbol", "src": "globe" },
+                      "constraints": {
+                        "position": "centre",
+                        "size": { "width": 16, "height": 16 }
+                      }
+                    },
+                    {
+                      "id": "row_icon",
+                      "type": "imageview",
+                      "resize": "fit",
+                      "cornerradius": 4,
+                      "contenttintcolour": "secondaryLabelColor",
+                      "image": { "type": "symbol", "src": "safari" },
+                      "constraints": {
+                        "position": "centre",
+                        "size": { "width": 22, "height": 22 }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row_left",
+                  "type": "view",
+                  "layout": "border",
+                  "spacing": 2,
+                  "constraints": { "region": "centre" },
+                  "components": [
+                    {
+                      "id": "title",
+                      "type": "label",
+                      "font": { "size": "medium", "weight": "medium" },
+                      "linebreak": "truncatetail",
+                      "constraints": { "region": "top" }
+                    },
+                    {
+                      "id": "url_label",
+                      "type": "label",
+                      "colour": "secondaryLabelColor",
+                      "font": { "size": "small" },
+                      "linebreak": "truncatetail",
+                      "constraints": { "region": "bottom" }
+                    }
+                  ]
+                },
+                {
+                  "id": "space_badge",
+                  "type": "label",
+                  "colour": "secondaryLabelColor",
+                  "font": { "size": "small" },
+                  "textalign": "left",
+                  "linebreak": "truncatetail",
+                  "constraints": {
+                    "region": "right",
+                    "position": "centre",
+                    "size": { "width": 160 }
+                  }
+                }
+              ]
+            }
+          },
+          "data": {
+            "type": "basic",
+            "filter": {
+              "type": "basic",
+              "args": ["search_text"],
+              "match": "{value:query.text}",
+              "matchmode": "wordmatchanyorder",
+              "matchempty": true
+            },
+            "src": []
+          }
+        },
+        {
+          "id": "footer",
+          "type": "view",
+          "layout": "border",
+          "spacing": 8,
+          "constraints": { "region": "bottom", "insets": { "left": 6, "right": 6 } },
+          "components": [
+            {
+              "id": "status_label",
+              "type": "label",
+              "text": "Loading...",
+              "colour": "secondaryLabelColor",
+              "font": { "size": "small" },
+              "linebreak": "truncatetail",
+              "constraints": { "region": "centre" }
+            },
+            {
+              "id": "hints_label",
+              "type": "label",
+              "text": "↩ Focus · ⌘C Copy · ⌃0–9 Space · ⌘1–4 Type · ⌘S Sort · ⌘R Reload",
+              "colour": "secondaryLabelColor",
+              "font": { "size": "small" },
+              "constraints": { "region": "right", "position": "right" }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
