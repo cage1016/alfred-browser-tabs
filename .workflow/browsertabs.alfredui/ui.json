@@ -1,9 +1,12 @@
 {
-  "bundleid": "com.kiahcu.alfred-yab.ui",
+  "bundleid": "com.kiahcu.alfred-browser-tabs.ui",
   "iconpath": "../icon.png",
   "variablesconfig": {
     "initial_query": { "src": "args[0]", "default": "" },
-    "default_sort": { "src": "variable", "default": "recent_desc", "scriptenv": true }
+    "default_sort": { "src": "variable", "default": "recent_desc", "scriptenv": true },
+    "include_yab": { "src": "variable", "default": true, "scriptenv": true },
+    "include_chrome": { "src": "variable", "default": true, "scriptenv": true },
+    "include_edge": { "src": "variable", "default": false, "scriptenv": true }
   },
   "variables": {
     "focus_selected": [
@@ -32,7 +35,10 @@
           "{value:tabs.selected.space}",
           "{value:tabs.selected.tab_id}",
           "{value:tabs.selected.title}",
-          "{value:tabs.selected.space_label}"
+          "{value:tabs.selected.space_label}",
+          "{value:tabs.selected.browser}",
+          "{value:tabs.selected.window_id}",
+          "{value:tabs.selected.url}"
         ]
       }
     ],
@@ -63,7 +69,7 @@
           "update": {
             "ids": {
               "status_label": {
-                "text": "Reloading Yab tabs...",
+                "text": "Reloading tabs...",
                 "colour": "secondaryLabelColor"
               }
             }
@@ -84,7 +90,7 @@
   },
   "window": {
     "id": "main",
-    "title": "Yab Tabs and Spaces",
+    "title": "Browser Tabs",
     "size": { "width": 720, "height": 520 },
     "padding": 10,
     "root": {
@@ -385,6 +391,45 @@
           }
         },
         {
+          "shortcut": "⌘⌥Y",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": [
+              "BROWSER:YAB",
+              "{value:type_picker.selected.value}",
+              "{value:sort_picker.selected.value}"
+            ]
+          }
+        },
+        {
+          "shortcut": "⌘⌥C",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": [
+              "BROWSER:CHROME",
+              "{value:type_picker.selected.value}",
+              "{value:sort_picker.selected.value}"
+            ]
+          }
+        },
+        {
+          "shortcut": "⌘⌥E",
+          "action": {
+            "type": "script",
+            "src": "scripts/load",
+            "async": true,
+            "args": [
+              "BROWSER:EDGE",
+              "{value:type_picker.selected.value}",
+              "{value:sort_picker.selected.value}"
+            ]
+          }
+        },
+        {
           "shortcut": "⌘R",
           "action": "{var:reload_tabs}"
         }
@@ -401,7 +446,7 @@
               "id": "query",
               "type": "textfield",
               "text": "{var:initial_query}",
-              "placeholder": "Search Yab tabs across spaces...",
+              "placeholder": "Search tabs and bookmarks...",
               "focus": true,
               "bordered": false,
               "focusring": false,
@@ -487,7 +532,7 @@
                   "type": "picker",
                   "selected": "ALL",
                   "items": [
-                    { "text": "All Spaces  ⌃0", "value": "ALL" }
+                    { "text": "All  ⌃0", "value": "ALL" }
                   ],
                   "events": [
                     {
@@ -514,7 +559,7 @@
           "type": "dataview",
           "cols": 1,
           "spacing": 2,
-          "placeholder": "Loading Yab tabs...",
+          "placeholder": "Loading tabs...",
           "constraints": { "region": "centre", "size": { "height": 380 } },
           "behaviour": {
             "selection": {
@@ -528,6 +573,7 @@
               "row_bg.background": null,
               "status_icon.contenttintcolour": "secondaryLabelColor",
               "row_icon.contenttintcolour": "secondaryLabelColor",
+              "browser_icon.image": null,
               "title.colour": "labelColor",
               "url_label.colour": "secondaryLabelColor",
               "space_badge.colour": "secondaryLabelColor"
@@ -627,17 +673,40 @@
                   ]
                 },
                 {
-                  "id": "space_badge",
-                  "type": "label",
-                  "colour": "secondaryLabelColor",
-                  "font": { "size": "small" },
-                  "textalign": "left",
-                  "linebreak": "truncatetail",
+                  "id": "row_right",
+                  "type": "view",
+                  "layout": "border",
+                  "spacing": 6,
                   "constraints": {
                     "region": "right",
                     "position": "centre",
-                    "size": { "width": 160 }
-                  }
+                    "size": { "width": 176 }
+                  },
+                  "components": [
+                    {
+                      "id": "browser_icon",
+                      "type": "imageview",
+                      "resize": "fit",
+                      "constraints": {
+                        "region": "left",
+                        "position": "centre",
+                        "size": { "width": 16, "height": 16 }
+                      }
+                    },
+                    {
+                      "id": "space_badge",
+                      "type": "label",
+                      "colour": "secondaryLabelColor",
+                      "font": { "size": "small" },
+                      "textalign": "left",
+                      "linebreak": "truncatetail",
+                      "constraints": {
+                        "region": "centre",
+                        "position": "left",
+                        "stretch": "horizontal"
+                      }
+                    }
+                  ]
                 }
               ]
             }

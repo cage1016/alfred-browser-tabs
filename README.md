@@ -1,27 +1,29 @@
-# Yab Tabs and Spaces (Alfred 6 Workflow)
+# Browser Tabs (Alfred 6 Workflow)
 
-A keyboard-first **Alfred 6** workflow using **Alfred UI** to search, filter, sort, and switch tabs across all **Yab** browser Spaces.
+A keyboard-first **Alfred 6** workflow using **Alfred UI** to search, filter, sort, and switch tabs and bookmarks across **Yab**, **Google Chrome**, and **Microsoft Edge**.
+
+![Browser Tabs Screenshot](./Screenshot.png)
 
 ## Features
 
-- **Instant Cross-Space Search**: Loads all active Yab Spaces once on launch and filters locally in real time as you type.
-- **Visual Row Layout**: Displays tab status icons (`Pinned` pin, `Kept` bookmark, regular `Tab` globe), local Yab website favicons, title, URL, and aligned Space labels.
-- **Type, Space & Sort Filters**: Narrow by tab type (`All Types`, `Pinned`, `Kept`, `Tabs`), switch Spaces (`All Spaces` or individual Spaces), and sort by recent time (`Time ↓` / `Time ↑`) or title (`A–Z` / `Z–A`).
-- **Native Space Switching & Feedback**: Switches Spaces via `yab mcp` (`space.switch`), verifies the active Space, focuses the target tab via `yab exec`, and displays live progress or errors in the status bar.
+- **Unified Cross-Browser Search**: Search open tabs, pinned/kept tabs, and bookmarks across all enabled browsers in real time from a single keyboard-driven window.
+- **Toggleable Browsers**: Independently enable or disable **Yab**, **Google Chrome**, and **Microsoft Edge** in Configure Workflow. Closed Chromium browsers are never launched when querying open tabs.
+- **Visual Row Layout**: Displays status SF Symbols (`Pinned` orange pin, `Kept`/Bookmarks blue bookmark, regular `Tab` globe), website favicons, title, URL, and aligned browser app icons (plus Space labels for Yab).
+- **Space, Browser, Type & Sort Filters**: Filter by Yab Space (`⌃1`–`⌃9`), browser (`⌘⌥Y` / `⌘⌥C` / `⌘⌥E`), tab type (`⌘1`–`⌘4`), and sort by time (`Time ↓` / `Time ↑`) or title (`A–Z` / `Z–A`).
+- **Smart Focusing**: Switches Yab Spaces via `yab mcp` (`space.switch`) + `yab exec`, focuses open Chrome/Edge tabs via JXA, or opens Chrome/Edge bookmarks directly if not already open.
 
 ## Requirements
 
 - **macOS** with **Alfred 6** (Powerpack)
-- **Yab** browser installed at `/Applications/Yab.app`
-- **`yab` CLI** installed (e.g. `~/.local/bin/yab`, `/opt/homebrew/bin/yab`, or on `PATH`)
-- Agent access enabled in Yab: **Yab › Settings › Developers › "Let agents use Yab"** (or run `yab setup command`)
 - **Python 3**
+- **Yab** *(if enabled)*: `yab` CLI installed and **Yab › Settings › Developers › "Let agents use Yab"** turned on
+- **Google Chrome / Microsoft Edge** *(if enabled)*: macOS Automation permission granted to Alfred when first prompted
 
 ## Installation
 
-1. Download the latest `Yab-Tabs-and-Spaces-<version>.alfredworkflow` from [GitHub Releases](https://github.com/cage1016/alfred-yab/releases).
+1. Download the latest `Browser-Tabs-<version>.alfredworkflow` from [GitHub Releases](https://github.com/cage1016/alfred-browser-tabs/releases).
 2. Double-click the `.alfredworkflow` file to import it into **Alfred 6**.
-3. Optionally assign your own **Hotkey** in the workflow editor and choose **Default Sort** in **Configure Workflow**.
+3. Optionally assign your own **Hotkey** in the workflow editor and choose **Default Sort** and enabled browsers in **Configure Workflow**.
 
 ## Usage & Shortcuts
 
@@ -29,33 +31,37 @@ Trigger the workflow with the **`tabs`** keyword or your configured **Hotkey**.
 
 | Shortcut | Action |
 |---|---|
-| Type | Filter tabs across Spaces in real time |
+| Type | Filter tabs and bookmarks in real time |
 | `↑` / `↓` | Move selection |
-| `↩` / `⌘↩` / Double-click | Switch Space and focus selected tab |
-| `⌘C` / `⌃↩` | Copy selected tab URL |
-| `⌃0` | Show All Spaces |
-| `⌃1` – `⌃9` | Filter by Space 1–9 (matches Yab's Space order) |
-| `⌘[` / `⌘]` | Previous / Next Space |
+| `↩` / `⌘↩` / Double-click | Focus selected tab (or open bookmark) |
+| `⌘C` / `⌃↩` | Copy selected URL |
+| `⌃0` | Show All browsers and Spaces |
+| `⌃1` – `⌃9` | Filter by Yab Space 1–9 (matches Yab's Space order) |
+| `⌘⌥Y` / `⌘⌥C` / `⌘⌥E` | Filter by Yab / Chrome / Edge |
+| `⌘[` / `⌘]` | Previous / Next Space or Browser |
 | `⌘1` – `⌘4` | Filter by Type (`All Types`, `Pinned`, `Kept`, `Tabs`) |
 | `⌘⌥[` / `⌘⌥]` | Previous / Next Type |
 | `⌘S` | Cycle Sort mode |
 | `⌘⌥1` – `⌘⌥4` | Direct Sort (`Time ↓`, `Time ↑`, `A–Z`, `Z–A`) |
-| `⌘R` | Reload Yab sessions |
+| `⌘R` | Reload tabs and bookmarks |
 | Right-click row | Context menu (`Focus Tab`, `Copy URL`) |
 
 ## Configuration
 
 Open **Configure Workflow** in Alfred Preferences:
 
-- **Default Sort**: Choose the default sort order used whenever the switcher opens (`Time ↓`, `Time ↑`, `A–Z`, or `Z–A`).
+- **Default Sort**: Choose the initial sort order every time Browser Tabs opens (`Time ↓`, `Time ↑`, `A–Z`, or `Z–A`).
+- **Yab**: Include Yab Spaces, pinned/kept tabs, and open tabs.
+- **Google Chrome**: Include Chrome bookmarks and open tabs.
+- **Microsoft Edge**: Include Edge bookmarks and open tabs.
 
 ## Development
 
 ```bash
-make lint             # Validate info.plist and Alfred UI bundle
-make test             # Run unit tests
-make link             # Link .workflow into Alfred
-make reload           # Reload workflow in Alfred 6
+make lint               # Validate info.plist and Alfred UI bundle
+make test               # Run unit tests
+make link               # Link .workflow into Alfred
+make reload             # Reload workflow in Alfred 6
 make release TAG=0.2.0  # Tag & push to trigger GitHub Release workflow
 ```
 

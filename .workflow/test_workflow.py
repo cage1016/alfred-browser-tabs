@@ -200,7 +200,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(by_title["Normal Tab"]["row_icon.image"], {"type": "symbol", "src": "safari"})
         picker_items = action_all["update"]["ids"]["space_picker"]["items"]
         self.assertEqual([i["value"] for i in picker_items], ["ALL", SPACE1, OTHER])
-        self.assertEqual([i["text"] for i in picker_items], ["All Spaces  ⌃0", "SPACE1  ⌃1", "Personal  ⌃2"])
+        self.assertEqual([i["text"] for i in picker_items], ["All  ⌃0", "SPACE1  ⌃1", "Personal  ⌃2"])
 
         action_by_idx = w.ui_load_action(self.cfg, "INDEX:2", "ALL")
         self.assertEqual(action_by_idx["update"]["ids"]["space_picker"]["selected"], OTHER)
@@ -244,6 +244,99 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(cycled["variables"]["sort_mode"], "title_asc")
         self.assertEqual(cycled["update"]["ids"]["sort_picker"]["selected"], "title_asc")
 
+    def test_ui_chromium_tabs_merge_filter_and_focus(self):
+        import chromium
+        cfg = dict(self.cfg, include_chrome=True, include_edge=False)
+        bm_file = self.root / "Bookmarks"
+        bm_file.write_text(json.dumps({
+            "roots": {
+                "bookmark_bar": {
+                    "type": "folder",
+                    "children": [
+                        {"type": "url", "name": "Case Viewer", "url": "https://case.example.com", "date_added": "13350000000000000"},
+                        {"type": "folder", "name": "Work", "children": [
+                            {"type": "url", "name": "Seismic", "url": "https://seismic.example.com", "date_last_used": "13360000000000000"},
+                        ]},
+                    ],
+                }
+            }
+        }))
+        bm_rows, bm_warns = chromium.read_bookmarks("chrome", str(bm_file))
+        self.assertFalse(bm_warns)
+        self.assertEqual({r["title"] for r in bm_rows}, {"Case Viewer", "Seismic"})
+        self.assertTrue(all(r["status"] == "kept" and r["seen"] > 0 for r in bm_rows))
+
+        chrome_rows = [{
+            "browser": "chrome",
+            "space": "BROWSER:CHROME",
+            "id": "c1",
+            "window_id": "42",
+            "url": "https://chrome.example.com",
+            "name": "",
+            "title": "Chrome Docs",
+            "homeTitle": "",
+            "seen": 0.0,
+            "order": 0,
+            "status": "tab",
+        }] + bm_rows
+        with patch("chromium.read_tabs", return_value=(chrome_rows, [])):
+            action_all = w.ui_load_action(cfg, "ALL", "ALL", "title_asc")
+            rows_all = action_all["update"]["ids"]["tabs"]["data"]["src"]
+            by_title = {r["title.text"]: r for r in rows_all}
+            self.assertIn("Chrome Docs", by_title)
+            self.assertIn("Case Viewer", by_title)
+            self.assertEqual(by_title["Chrome Docs"]["browser"], "chrome")
+            self.assertEqual(by_title["Chrome Docs"]["space_badge.text"], "")
+            self.assertEqual(
+                by_title["Chrome Docs"]["browser_icon.image"],
+                {"type": "fileicon", "src": "/Applications/Google Chrome.app"},
+            )
+            self.assertEqual(
+                by_title["PRICEBOOK"]["browser_icon.image"],
+                {"type": "fileicon", "src": "/Applications/Yab.app"},
+            )
+            self.assertEqual(by_title["Case Viewer"]["status_icon.image"], {"type": "symbol", "src": "bookmark.fill"})
+            self.assertEqual(
+                by_title["Chrome Docs"]["row_icon.image"],
+                {"type": "fileicon", "src": "/Applications/Google Chrome.app"},
+            )
+            picker = action_all["update"]["ids"]["space_picker"]["items"]
+            self.assertIn({"type": "separator"}, picker)
+            self.assertEqual(picker[-2], {"text": "Yab  ⌘⌥Y", "value": "BROWSER:YAB"})
+            self.assertEqual(picker[-1], {"text": "Chrome  ⌘⌥C", "value": "BROWSER:CHROME"})
+
+            action_chrome = w.ui_load_action(cfg, "BROWSER:CHROME", "ALL", "title_asc")
+            rows_chrome = action_chrome["update"]["ids"]["tabs"]["data"]["src"]
+            self.assertEqual([r["title.text"] for r in rows_chrome], ["Case Viewer", "Chrome Docs", "Seismic"])
+            self.assertEqual(action_chrome["update"]["ids"]["space_picker"]["selected"], "BROWSER:CHROME")
+
+            action_yab_only = w.ui_load_action(cfg, "BROWSER:YAB", "ALL", "title_asc")
+            rows_yab = action_yab_only["update"]["ids"]["tabs"]["data"]["src"]
+            self.assertTrue(all(r["browser"] == "yab" for r in rows_yab))
+            self.assertTrue(all(r["space_badge.text"] for r in rows_yab))
+
+            cfg_no_yab = dict(cfg, include_yab=False)
+            action_no_yab = w.ui_load_action(cfg_no_yab, "ALL", "ALL", "title_asc")
+            rows_no_yab = action_no_yab["update"]["ids"]["tabs"]["data"]["src"]
+            self.assertTrue(all(r["browser"] == "chrome" for r in rows_no_yab))
+
+        with patch("chromium.subprocess.run", side_effect=[
+            subprocess.CompletedProcess([], 1, "", "not found"),
+            subprocess.CompletedProcess([], 0, "", ""),
+        ]) as run_mock:
+            chromium.focus_tab("chrome", tab_id="bm:abc123", url="https://case.example.com")
+            self.assertEqual(run_mock.call_args_list[1].args[0], ["/usr/bin/open", "-a", "/Applications/Google Chrome.app", "https://case.example.com"])
+
+        with patch("chromium.focus_tab", return_value=True) as focus_mock:
+            res = w.ui_focus_action(
+                cfg, "BROWSER:CHROME", "c1", "Chrome Docs", "Chrome",
+                browser="chrome", window_id="42", url="https://chrome.example.com",
+            )
+            self.assertEqual(res, {"finish": {}})
+            focus_mock.assert_called_once_with(
+                "chrome", window_id="42", tab_id="c1", url="https://chrome.example.com"
+            )
+
     def test_ui_focus_action_success_and_error(self):
         with patch("workflow.act") as act_mock:
             res = w.ui_focus_action(self.cfg, SPACE1, "a", "PRICEBOOK", "SPACE1")
@@ -261,7 +354,7 @@ class WorkflowTests(unittest.TestCase):
         p = plistlib.loads((w.ROOT/"info.plist").read_bytes())
         uis = [obj for obj in p["objects"]
                if obj["type"] == "alfred.workflow.userinterface.alfredui"
-               and obj["config"].get("path") == "yabtabs.alfredui"]
+               and obj["config"].get("path") == "browsertabs.alfredui"]
         self.assertTrue(uis, "缺少 Alfred UI 物件")
         ui_uid = uis[0]["uid"]
         self.assertEqual(uis[0]["config"]["launchmode"], 0)
@@ -273,7 +366,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertTrue(any(link["destinationuid"] == ui_uid for link in links),
                             f"入口 {trig['uid']} 必須連接至 Alfred UI")
         vars_defined = {item["variable"] for item in p.get("userconfigurationconfig", [])}
-        self.assertEqual(vars_defined, {"default_sort"})
+        self.assertEqual(vars_defined, {"default_sort", "include_yab", "include_chrome", "include_edge"})
 
 if __name__ == "__main__":
     unittest.main()

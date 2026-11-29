@@ -347,3 +347,5 @@ testenv
 coverage.txt
 .workflow/prefs.plist
 test
+icon-design/
+

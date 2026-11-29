@@ -14,6 +14,8 @@ import uuid
 import queue
 import threading
 
+import chromium
+
 ROOT = Path(__file__).resolve().parent
 
 DEFAULT_CONFIG = {
@@ -21,6 +23,9 @@ DEFAULT_CONFIG = {
     "yab_path": "~/.local/bin/yab",
     "max_results": 5000,
     "app_path": "/Applications/Yab.app",
+    "include_yab": True,
+    "include_chrome": True,
+    "include_edge": False,
 }
 
 STATUS_ORDER = {"pinned": 0, "kept": 1, "tab": 2}
@@ -79,9 +84,26 @@ def resolve_favicon(url, icon_index):
 def ui_space_label(space_id, space_names):
     if space_id in space_names:
         return space_names[space_id]
+    if space_id == "BROWSER:YAB":
+        return "Yab"
+    for spec in chromium.BROWSERS.values():
+        if space_id == spec["space"]:
+            return spec["label"]
     if space_id in SPECIAL_SPACE_LABELS:
         return SPECIAL_SPACE_LABELS[space_id]
     return f"Space {space_id[:6]}"
+
+
+def _parse_bool(value, default=False):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in ("1", "true", "yes", "on"):
+            return True
+        if lowered in ("0", "false", "no", "off"):
+            return False
+    return default
 
 
 def load_config(path=ROOT / "config.json", env=None):
@@ -100,6 +122,9 @@ def load_config(path=ROOT / "config.json", env=None):
             config["max_results"] = max(1, int(raw_max.strip()))
         except ValueError:
             pass
+    for bool_key in ("include_yab", "include_chrome", "include_edge"):
+        if bool_key in source_env and str(source_env[bool_key]).strip() != "":
+            config[bool_key] = _parse_bool(source_env[bool_key], default=config[bool_key])
     return config
 
 
@@ -384,14 +409,35 @@ def resolve_sort_mode(sort_mode, current_mode=DEFAULT_SORT_MODE):
     return cleaned if cleaned in SORT_MODES else DEFAULT_SORT_MODE
 
 
-def build_ui_rows(config, space_filter="ALL", status_filter="ALL", sort_mode=DEFAULT_SORT_MODE):
-    rows, warnings = read_tabs(config)
-    space_names = read_space_labels(config)
-    icon_index = read_icon_index(config)
+def read_browser_tabs(config):
+    extra_rows, extra_warnings, active_browser_keys = [], [], []
+    enabled = [
+        ("chrome", config.get("include_chrome", False)),
+        ("edge", config.get("include_edge", False)),
+    ]
+    for browser_key, is_enabled in enabled:
+        if not is_enabled:
+            continue
+        rows, warns = chromium.read_tabs(browser_key)
+        extra_warnings.extend(warns)
+        if rows:
+            extra_rows.extend(rows)
+            active_browser_keys.append(browser_key)
+    return extra_rows, extra_warnings, active_browser_keys
 
-    # When spaces.json is available, exclude orphaned session files whose Space no longer exists in Yab
-    if space_names:
-        rows = [row for row in rows if row["space"] in space_names]
+
+def build_ui_rows(config, space_filter="ALL", status_filter="ALL", sort_mode=DEFAULT_SORT_MODE):
+    include_yab = config.get("include_yab", True)
+    icon_index = read_icon_index(config)
+    rows, warnings, space_names = [], [], {}
+    if include_yab:
+        rows, warnings = read_tabs(config)
+        space_names = read_space_labels(config)
+        # When spaces.json is available, exclude orphaned session files whose Space no longer exists in Yab
+        if space_names:
+            rows = [row for row in rows if row["space"] in space_names]
+        for row in rows:
+            row.setdefault("browser", "yab")
 
     # Preserve spaces.json order, then append any space IDs only present in sessions
     seen_spaces = []
@@ -405,13 +451,27 @@ def build_ui_rows(config, space_filter="ALL", status_filter="ALL", sort_mode=DEF
             seen_spaces.append(row["space"])
             seen_set.add(row["space"])
 
-    space_order = {space_id: idx for idx, space_id in enumerate(seen_spaces)}
+    browser_rows, browser_warnings, active_browser_keys = read_browser_tabs(config)
+    rows.extend(browser_rows)
+    warnings.extend(browser_warnings)
 
-    picker_items = [{"text": "All Spaces  ⌃0", "value": "ALL"}]
+    valid_scopes = set(seen_set)
+    picker_items = [{"text": "All  ⌃0", "value": "ALL"}]
     for idx, space_id in enumerate(seen_spaces, start=1):
         label = ui_space_label(space_id, space_names)
         suffix = f"  ⌃{idx}" if idx <= 9 else ""
         picker_items.append({"text": f"{label}{suffix}", "value": space_id})
+
+    if active_browser_keys:
+        if seen_spaces:
+            picker_items.append({"type": "separator"})
+        if include_yab and seen_spaces:
+            picker_items.append({"text": "Yab  ⌘⌥Y", "value": "BROWSER:YAB"})
+            valid_scopes.add("BROWSER:YAB")
+        for browser_key in active_browser_keys:
+            spec = chromium.BROWSERS[browser_key]
+            picker_items.append({"text": f"{spec['label']}  {spec['shortcut']}", "value": spec["space"]})
+            valid_scopes.add(spec["space"])
 
     requested = _clean_arg(space_filter).upper()
     if requested.startswith("INDEX:"):
@@ -421,7 +481,7 @@ def build_ui_rows(config, space_filter="ALL", status_filter="ALL", sort_mode=DEF
         except ValueError:
             effective_space = "ALL"
     else:
-        effective_space = requested if requested in seen_set else "ALL"
+        effective_space = requested if requested in valid_scopes else "ALL"
 
     requested_status = _clean_arg(status_filter).lower()
     effective_status = requested_status if requested_status in STATUS_ORDER else "ALL"
@@ -469,31 +529,47 @@ def build_ui_rows(config, space_filter="ALL", status_filter="ALL", sort_mode=DEF
         )
 
     ui_rows = []
-    max_results = config.get("max_results", 1000)
+    max_results = config.get("max_results", 5000)
+    show_space_badge = effective_space in ("ALL", "BROWSER:YAB")
     for row in sorted_rows:
-        if effective_space != "ALL" and row["space"] != effective_space:
+        if effective_space == "BROWSER:YAB":
+            if row.get("browser", "yab") != "yab":
+                continue
+        elif effective_space != "ALL" and row["space"] != effective_space:
             continue
         if effective_status != "ALL" and row["status"] != effective_status:
             continue
         title = display_title(row)
+        browser_key = row.get("browser", "yab")
         space_label = ui_space_label(row["space"], space_names)
         status_image, status_tint = STATUS_ICONS.get(row["status"], STATUS_ICONS["tab"])
         favicon_path = resolve_favicon(row["url"], icon_index)
-        favicon_image = (
-            {"type": "file", "src": favicon_path}
-            if favicon_path
-            else {"type": "symbol", "src": "safari"}
-        )
+        if favicon_path:
+            favicon_image = {"type": "file", "src": favicon_path}
+        elif browser_key in chromium.BROWSERS:
+            favicon_image = {"type": "fileicon", "src": chromium.BROWSERS[browser_key]["app_path"]}
+        else:
+            favicon_image = {"type": "symbol", "src": "safari"}
+        if browser_key in chromium.BROWSERS:
+            browser_app_path = chromium.BROWSERS[browser_key]["app_path"]
+            badge_text = ""
+        else:
+            browser_app_path = os.path.expanduser(config.get("app_path", "/Applications/Yab.app"))
+            badge_text = space_label if show_space_badge else ""
+        browser_icon_image = {"type": "fileicon", "src": browser_app_path} if show_space_badge else None
         ui_rows.append({
             "uid": f"{row['space']}:{row['id']}",
             "status_icon.image": status_image,
             "status_icon.contenttintcolour": status_tint,
             "row_icon.image": favicon_image,
             "row_icon.contenttintcolour": "secondaryLabelColor",
+            "browser_icon.image": browser_icon_image,
             "title.text": title,
             "url_label.text": row["url"],
-            "space_badge.text": space_label if effective_space == "ALL" else "",
+            "space_badge.text": badge_text,
             "search_text": f"{title} {space_label}",
+            "browser": browser_key,
+            "window_id": str(row.get("window_id", "")),
             "space": row["space"],
             "tab_id": row["id"],
             "url": row["url"],
@@ -523,7 +599,7 @@ def ui_load_action(config, space_filter="ALL", status_filter="ALL", sort_mode=DE
         if warnings:
             status_text += f" (skipped {len(warnings)} invalid session{'s' if len(warnings) != 1 else ''})"
             print("\n".join(warnings), file=sys.stderr)
-        placeholder = "No matching Yab tabs" if total_count else "No Yab tabs found — check session_glob"
+        placeholder = "No matching tabs" if total_count else "No tabs found — enable a browser in Configure Workflow"
         return {
             "variables": {
                 "sort_mode": effective_sort,
@@ -548,7 +624,7 @@ def ui_load_action(config, space_filter="ALL", status_filter="ALL", sort_mode=DE
         return {
             "update": {
                 "ids": {
-                    "tabs": {"data": {"src": []}, "placeholder": "Failed to load Yab tabs"},
+                    "tabs": {"data": {"src": []}, "placeholder": "Failed to load tabs"},
                     "status_label": {"text": f"⚠ Load failed: {exc}", "colour": "systemRedColor"},
                 }
             },
@@ -556,19 +632,25 @@ def ui_load_action(config, space_filter="ALL", status_filter="ALL", sort_mode=DE
         }
 
 
-def ui_focus_action(config, space, tab_id, title="", space_label=""):
+def ui_focus_action(config, space, tab_id, title="", space_label="", browser="yab", window_id="", url=""):
     space = _clean_arg(space)
     tab_id = _clean_arg(tab_id)
+    browser = _clean_arg(browser).lower() or "yab"
+    window_id = _clean_arg(window_id)
+    url = _clean_arg(url)
     if not space or not tab_id:
         return {
             "update": {
                 "ids": {
-                    "status_label": {"text": "Select a Yab tab first", "colour": "secondaryLabelColor"},
+                    "status_label": {"text": "Select a tab first", "colour": "secondaryLabelColor"},
                 }
             }
         }
     try:
-        act(config, {"action": "focus", "space": space, "id": tab_id})
+        if browser in chromium.BROWSERS:
+            chromium.focus_tab(browser, window_id=window_id, tab_id=tab_id, url=url)
+        else:
+            act(config, {"action": "focus", "space": space, "id": tab_id})
         return {"finish": {}}
     except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError) as exc:
         detail = getattr(exc, "stderr", None) or str(exc)

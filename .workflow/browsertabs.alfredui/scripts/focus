@@ -15,8 +15,20 @@ def main():
     tab_id = sys.argv[2] if len(sys.argv) > 2 else ""
     title = sys.argv[3] if len(sys.argv) > 3 else ""
     space_label = sys.argv[4] if len(sys.argv) > 4 else ""
+    browser = sys.argv[5] if len(sys.argv) > 5 else "yab"
+    window_id = sys.argv[6] if len(sys.argv) > 6 else ""
+    url = sys.argv[7] if len(sys.argv) > 7 else ""
     config = workflow.load_config(WORKFLOW_ROOT / "config.json")
-    action = workflow.ui_focus_action(config, space=space, tab_id=tab_id, title=title, space_label=space_label)
+    action = workflow.ui_focus_action(
+        config,
+        space=space,
+        tab_id=tab_id,
+        title=title,
+        space_label=space_label,
+        browser=browser,
+        window_id=window_id,
+        url=url,
+    )
     print(json.dumps(action, ensure_ascii=False))
     return 0
 

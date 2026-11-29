@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>bundleid</key>
-	<string>com.kiahcu.alfred-yab</string>
+	<string>com.kiahcu.alfred-browser-tabs</string>
 	<key>category</key>
 	<string>Tools</string>
 	<key>connections</key>
@@ -38,34 +38,13 @@
 	<key>createdby</key>
 	<string>KAI CHU CHUNG</string>
 	<key>description</key>
-	<string>An Alfred workflow to interact with Yab browser's tab and space</string>
+	<string>Search, filter, and switch tabs and bookmarks across Yab, Chrome, and Edge</string>
 	<key>disabled</key>
 	<false/>
 	<key>name</key>
-	<string>Yab Tabs and Spaces</string>
+	<string>Browser Tabs</string>
 	<key>objects</key>
 	<array>
-		<dict>
-			<key>config</key>
-			<dict>
-				<key>argumenttype</key>
-				<integer>1</integer>
-				<key>keyword</key>
-				<string>tabs</string>
-				<key>subtext</key>
-				<string>Search and switch Yab tabs across spaces</string>
-				<key>text</key>
-				<string>Search Yab Tab</string>
-				<key>withspace</key>
-				<true/>
-			</dict>
-			<key>type</key>
-			<string>alfred.workflow.input.keyword</string>
-			<key>uid</key>
-			<string>CA913F3E-5AA5-48A6-9589-DA8B49E70707</string>
-			<key>version</key>
-			<integer>1</integer>
-		</dict>
 		<dict>
 			<key>config</key>
 			<dict>
@@ -103,7 +82,7 @@
 				<key>launchmode</key>
 				<integer>0</integer>
 				<key>path</key>
-				<string>yabtabs.alfredui</string>
+				<string>browsertabs.alfredui</string>
 				<key>stackview</key>
 				<false/>
 			</dict>
@@ -114,15 +93,36 @@
 			<key>version</key>
 			<integer>1</integer>
 		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>argumenttype</key>
+				<integer>1</integer>
+				<key>keyword</key>
+				<string>tabs</string>
+				<key>subtext</key>
+				<string>Search and switch tabs and bookmarks across browsers</string>
+				<key>text</key>
+				<string>Search Browser Tabs</string>
+				<key>withspace</key>
+				<true/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.input.keyword</string>
+			<key>uid</key>
+			<string>CA913F3E-5AA5-48A6-9589-DA8B49E70707</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
 	</array>
 	<key>readme</key>
-	<string># Yab Tabs and Spaces
+	<string># Browser Tabs
 
-Keyboard-first Alfred 6 UI workflow to search, filter, sort, and switch tabs across all Yab Spaces.
+Keyboard-first Alfred 6 UI workflow to search, filter, sort, and switch tabs and bookmarks across Yab, Google Chrome, and Microsoft Edge.
 
 ## Requirements
-- Yab installed with CLI (`yab`)
-- Enable: Yab › Settings › Developers › "Let agents use Yab"
+- For Yab: Yab CLI (`yab`) installed and "Let agents use Yab" enabled in Yab › Settings › Developers
+- For Chrome / Edge: Grant macOS Automation permission when prompted
 
 ## Triggers
 - Keyword: `tabs`
@@ -130,19 +130,21 @@ Keyboard-first Alfred 6 UI workflow to search, filter, sort, and switch tabs acr
 
 ## Keyboard Shortcuts
 - `↑` / `↓`: Select tab
-- `↩` / `⌘↩`: Switch Space and focus tab
-- `⌘C` / `⌃↩`: Copy tab URL
-- `⌃0`: All Spaces
-- `⌃1`–`⌃9`: Filter by Space 1–9
-- `⌘[` / `⌘]`: Previous / Next Space
+- `↩` / `⌘↩`: Focus tab (or open bookmark)
+- `⌘C` / `⌃↩`: Copy URL
+- `⌃0`: All browsers and Spaces
+- `⌃1`–`⌃9`: Filter by Yab Space 1–9
+- `⌘⌥Y` / `⌘⌥C` / `⌘⌥E`: Filter by Yab / Chrome / Edge
+- `⌘[` / `⌘]`: Previous / Next Space or Browser
 - `⌘1`–`⌘4`: Filter by Type (All Types, Pinned, Kept, Tabs)
 - `⌘⌥[` / `⌘⌥]`: Previous / Next Type
 - `⌘S`: Cycle Sort mode
 - `⌘⌥1`–`⌘⌥4`: Direct Sort (Time ↓, Time ↑, A–Z, Z–A)
-- `⌘R`: Reload Yab tabs
+- `⌘R`: Reload tabs
 
 ## Configuration
-- **Default Sort**: Sets the initial sort order every time you open the switcher.</string>
+- **Default Sort**: Sets the initial sort order every time you open Browser Tabs.
+- **Yab / Google Chrome / Microsoft Edge**: Enable or disable each browser independently.</string>
 	<key>uidata</key>
 	<dict>
 		<key>1565062F-A5F6-479C-9403-90B383FC3518</key>
@@ -195,7 +197,7 @@ Keyboard-first Alfred 6 UI workflow to search, filter, sort, and switch tabs acr
 				</array>
 			</dict>
 			<key>description</key>
-			<string>Default sort order when opening the Yab tab switcher</string>
+			<string>Default sort order when opening Browser Tabs</string>
 			<key>label</key>
 			<string>Default Sort</string>
 			<key>type</key>
@@ -203,10 +205,67 @@ Keyboard-first Alfred 6 UI workflow to search, filter, sort, and switch tabs acr
 			<key>variable</key>
 			<string>default_sort</string>
 		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<true/>
+				<key>required</key>
+				<false/>
+				<key>text</key>
+				<string>Include tabs and Spaces from Yab</string>
+			</dict>
+			<key>description</key>
+			<string>Reads Yab Spaces, pinned/kept tabs, and open tabs</string>
+			<key>label</key>
+			<string>Yab</string>
+			<key>type</key>
+			<string>checkbox</string>
+			<key>variable</key>
+			<string>include_yab</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<true/>
+				<key>required</key>
+				<false/>
+				<key>text</key>
+				<string>Include open tabs and bookmarks from Google Chrome</string>
+			</dict>
+			<key>description</key>
+			<string>Reads bookmarks and open tabs (only queries open tabs when Chrome is running)</string>
+			<key>label</key>
+			<string>Google Chrome</string>
+			<key>type</key>
+			<string>checkbox</string>
+			<key>variable</key>
+			<string>include_chrome</string>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<false/>
+				<key>required</key>
+				<false/>
+				<key>text</key>
+				<string>Include open tabs and bookmarks from Microsoft Edge</string>
+			</dict>
+			<key>description</key>
+			<string>Reads bookmarks and open tabs (only queries open tabs when Edge is running)</string>
+			<key>label</key>
+			<string>Microsoft Edge</string>
+			<key>type</key>
+			<string>checkbox</string>
+			<key>variable</key>
+			<string>include_edge</string>
+		</dict>
 	</array>
 	<key>version</key>
 	<string>0.0.0-dev</string>
 	<key>webaddress</key>
-	<string>https://github.com/cage1016/alfred-yab</string>
+	<string>https://github.com/cage1016/alfred-browser-tabs</string>
 </dict>
 </plist>
