@@ -222,6 +222,13 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual([r["title.text"] for r in rows_tab], ["Normal Tab"])
         self.assertEqual(action_tab["update"]["ids"]["type_picker"]["selected"], "tab")
 
+    def test_build_search_text_cjk_substrings(self):
+        tokens = w.build_search_text("臺北酷課雲", "Personal").split()
+        self.assertTrue(any(t.startswith("北") for t in tokens))
+        self.assertTrue(any(t.startswith("酷課") for t in tokens))
+        self.assertTrue(any(t.startswith("台北") for t in tokens))
+        self.assertEqual(w.build_search_text("Craft Wiki", "IBM"), "Craft Wiki IBM")
+
     def test_ui_sort_modes_and_cycle(self):
         self.write(SPACE1, [
             {"id": "t1", "name": "Zebra", "url": "https://z.example.com", "seen": 300.0},

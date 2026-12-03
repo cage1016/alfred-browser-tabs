@@ -5,6 +5,7 @@ import glob
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -393,6 +394,28 @@ def act(config, payload, dry_run=False):
     subprocess.run(activate_command, check=True, capture_output=True, text=True, timeout=10)
 
 
+_CJK_RUN_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]+")
+
+
+def build_search_text(title, space_label):
+    base = f"{title} {space_label}".strip()
+    extras = []
+    seen = set()
+    for match in _CJK_RUN_RE.finditer(base):
+        run = match.group(0)
+        variants = [run]
+        if "臺" in run:
+            variants.append(run.replace("臺", "台"))
+        for variant in variants:
+            start = 1 if variant == run else 0
+            for idx in range(start, len(variant)):
+                token = variant[idx : idx + 16]
+                if token not in seen:
+                    seen.add(token)
+                    extras.append(token)
+    return f"{base} {' '.join(extras)}" if extras else base
+
+
 def _clean_arg(value):
     if not isinstance(value, str):
         return ""
@@ -567,7 +590,7 @@ def build_ui_rows(config, space_filter="ALL", status_filter="ALL", sort_mode=DEF
             "title.text": title,
             "url_label.text": row["url"],
             "space_badge.text": badge_text,
-            "search_text": f"{title} {space_label}",
+            "search_text": build_search_text(title, space_label),
             "browser": browser_key,
             "window_id": str(row.get("window_id", "")),
             "space": row["space"],
