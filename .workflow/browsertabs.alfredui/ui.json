@@ -38,7 +38,8 @@
           "{value:tabs.selected.space_label}",
           "{value:tabs.selected.browser}",
           "{value:tabs.selected.window_id}",
-          "{value:tabs.selected.url}"
+          "{value:tabs.selected.url}",
+          "{value:tabs.selected.profile_dir}"
         ]
       }
     ],

@@ -18,6 +18,7 @@ def main():
     browser = sys.argv[5] if len(sys.argv) > 5 else "yab"
     window_id = sys.argv[6] if len(sys.argv) > 6 else ""
     url = sys.argv[7] if len(sys.argv) > 7 else ""
+    profile_dir = sys.argv[8] if len(sys.argv) > 8 else ""
     config = workflow.load_config(WORKFLOW_ROOT / "config.json")
     action = workflow.ui_focus_action(
         config,
@@ -28,6 +29,7 @@ def main():
         browser=browser,
         window_id=window_id,
         url=url,
+        profile_dir=profile_dir,
     )
     print(json.dumps(action, ensure_ascii=False))
     return 0

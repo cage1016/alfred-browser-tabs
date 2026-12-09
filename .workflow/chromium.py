@@ -15,6 +15,7 @@ BROWSERS = {
         "label": "Chrome",
         "shortcut": "⌘⌥C",
         "bookmarks_glob": "~/Library/Application Support/Google/Chrome/*/Bookmarks",
+        "local_state": "~/Library/Application Support/Google/Chrome/Local State",
     },
     "edge": {
         "space": "BROWSER:EDGE",
@@ -23,6 +24,7 @@ BROWSERS = {
         "label": "Edge",
         "shortcut": "⌘⌥E",
         "bookmarks_glob": "~/Library/Application Support/Microsoft Edge/*/Bookmarks",
+        "local_state": "~/Library/Application Support/Microsoft Edge/Local State",
     },
 }
 
@@ -145,15 +147,111 @@ def _walk_bookmark_node(node, out):
             _walk_bookmark_node(child, out)
 
 
-def read_bookmarks(browser_key, bookmarks_glob=None):
+def _profile_display_name(dir_name, meta):
+    name = meta.get("name").strip() if isinstance(meta.get("name"), str) else ""
+    given = meta.get("gaia_given_name").strip() if isinstance(meta.get("gaia_given_name"), str) else ""
+    full = meta.get("gaia_name").strip() if isinstance(meta.get("gaia_name"), str) else ""
+    shortcut = meta.get("shortcut_name").strip() if isinstance(meta.get("shortcut_name"), str) else ""
+    if meta.get("is_using_default_name"):
+        return given or full or shortcut or name or dir_name
+    return name or shortcut or given or full or dir_name
+
+
+def read_profiles(browser_key, local_state_path=None):
+    spec = BROWSERS.get(browser_key)
+    if not spec:
+        return {}, ""
+    path = Path(os.path.expanduser(local_state_path or spec["local_state"]))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        profile_section = data.get("profile") if isinstance(data, dict) else None
+        if not isinstance(profile_section, dict):
+            return {}, ""
+        info_cache = profile_section.get("info_cache")
+        names = {}
+        if isinstance(info_cache, dict):
+            for dir_name, meta in info_cache.items():
+                if not isinstance(dir_name, str) or not isinstance(meta, dict):
+                    continue
+                display = _profile_display_name(dir_name, meta)
+                if display:
+                    names[dir_name] = display
+        active_list = profile_section.get("last_active_profiles")
+        active_order = [p for p in active_list if isinstance(p, str)] if isinstance(active_list, list) else []
+        if len(active_order) == 1:
+            single_active = active_order[0]
+        elif len(names) == 1:
+            single_active = next(iter(names))
+        else:
+            single_active = ""
+        return names, single_active, active_order
+    except (OSError, ValueError, TypeError):
+        return {}, "", []
+
+
+def _load_profile_session_blobs(base_dir, profile_dirs):
+    blobs = {}
+    for profile_dir in profile_dirs:
+        sessions_dir = base_dir / profile_dir / "Sessions"
+        if not sessions_dir.is_dir():
+            continue
+        candidates = [p for p in sessions_dir.glob("Session_*") if p.is_file()]
+        if not candidates:
+            continue
+        newest = max(candidates, key=lambda p: p.stat().st_mtime)
+        try:
+            blobs[profile_dir] = newest.read_bytes()
+        except OSError:
+            continue
+    return blobs
+
+
+def _infer_window_profiles(raw_tabs, base_dir, profile_names, single_active, active_order):
+    if single_active:
+        return {str(item.get("window_id", "")): single_active for item in raw_tabs}
+    if not profile_names:
+        return {}
+    blobs = _load_profile_session_blobs(base_dir, list(profile_names.keys()))
+    if not blobs:
+        return {}
+
+    windows = {}
+    for item in raw_tabs:
+        win_id = str(item.get("window_id", ""))
+        url = item.get("url")
+        if isinstance(url, str) and url:
+            windows.setdefault(win_id, []).append(url)
+
+    active_rank = {p: idx for idx, p in enumerate(active_order)}
+    result = {}
+    for win_id, urls in windows.items():
+        web_urls = [u for u in urls if u.startswith(("http://", "https://"))]
+        best_profile = ""
+        best_key = (0, -999999)
+        for profile_dir, blob in blobs.items():
+            score = sum(1 for u in web_urls if u.encode("utf-8") in blob)
+            if score > 0:
+                rank_key = (score, -active_rank.get(profile_dir, len(active_order) + 1))
+                if rank_key > best_key:
+                    best_key = rank_key
+                    best_profile = profile_dir
+        if best_profile:
+            result[win_id] = best_profile
+    return result
+
+
+def read_bookmarks(browser_key, bookmarks_glob=None, local_state_path=None):
     spec = BROWSERS.get(browser_key)
     if not spec:
         return [], []
     pattern = os.path.expanduser(bookmarks_glob or spec["bookmarks_glob"])
+    profile_names, _, _ = read_profiles(browser_key, local_state_path=local_state_path)
     warnings = []
-    by_url = {}
+    by_key = {}
     for filename in sorted(glob.glob(pattern)):
         try:
+            profile_dir = Path(filename).parent.name
+            profile_label = profile_names.get(profile_dir, profile_dir)
             data = json.loads(Path(filename).read_text(encoding="utf-8"))
             roots = data.get("roots")
             if not isinstance(roots, dict):
@@ -162,12 +260,15 @@ def read_bookmarks(browser_key, bookmarks_glob=None):
             for root_node in roots.values():
                 _walk_bookmark_node(root_node, found)
             for name, url, seen_ts in found:
-                existing = by_url.get(url)
+                dedup_key = (profile_dir, url)
+                existing = by_key.get(dedup_key)
                 if existing is None or seen_ts > existing["seen"]:
-                    digest = hashlib.sha1(url.encode("utf-8")).hexdigest()[:12]
-                    by_url[url] = {
+                    digest = hashlib.sha1(f"{profile_dir}\0{url}".encode("utf-8")).hexdigest()[:12]
+                    by_key[dedup_key] = {
                         "browser": browser_key,
                         "space": spec["space"],
+                        "profile": profile_label,
+                        "profile_dir": profile_dir,
                         "id": f"bm:{digest}",
                         "window_id": "",
                         "url": url,
@@ -180,16 +281,18 @@ def read_bookmarks(browser_key, bookmarks_glob=None):
                     }
         except (OSError, ValueError, TypeError) as exc:
             warnings.append(f"{spec['app_name']} bookmarks: {exc}")
-    rows = list(by_url.values())
+    rows = list(by_key.values())
     for idx, row in enumerate(rows):
         row["order"] = idx
     return rows, warnings
 
 
-def read_open_tabs(browser_key, timeout=5):
+def read_open_tabs(browser_key, timeout=5, local_state_path=None):
     spec = BROWSERS.get(browser_key)
     if not spec:
         return [], []
+    state_path = Path(os.path.expanduser(local_state_path or spec["local_state"]))
+    profile_names, single_active, active_order = read_profiles(browser_key, local_state_path=str(state_path))
     try:
         result = subprocess.run(
             ["/usr/bin/osascript", "-l", "JavaScript", "-e", _LIST_TABS_JXA, spec["app_name"]],
@@ -203,6 +306,7 @@ def read_open_tabs(browser_key, timeout=5):
         raw_tabs = json.loads(result.stdout.strip() or "[]")
         if not isinstance(raw_tabs, list):
             return [], []
+        win_profiles = _infer_window_profiles(raw_tabs, state_path.parent, profile_names, single_active, active_order)
         rows = []
         for idx, item in enumerate(raw_tabs):
             url = item.get("url")
@@ -210,11 +314,16 @@ def read_open_tabs(browser_key, timeout=5):
             if not isinstance(url, str) or not url or not isinstance(tab_id, str) or not tab_id:
                 continue
             title = item.get("title") if isinstance(item.get("title"), str) else ""
+            win_id = str(item.get("window_id", ""))
+            prof_dir = win_profiles.get(win_id, "")
+            prof_label = profile_names.get(prof_dir, prof_dir) if prof_dir else ""
             rows.append({
                 "browser": browser_key,
                 "space": spec["space"],
+                "profile": prof_label,
+                "profile_dir": prof_dir,
                 "id": tab_id,
-                "window_id": str(item.get("window_id", "")),
+                "window_id": win_id,
                 "url": url,
                 "name": "",
                 "title": title,
@@ -234,7 +343,7 @@ def read_tabs(browser_key, timeout=5):
     return open_rows + bm_rows, open_warnings + bm_warnings
 
 
-def focus_tab(browser_key, window_id="", tab_id="", url="", timeout=10):
+def focus_tab(browser_key, window_id="", tab_id="", url="", profile_dir="", timeout=10):
     spec = BROWSERS.get(browser_key)
     if not spec:
         raise ValueError(f"Unsupported browser: {browser_key}")
@@ -258,8 +367,13 @@ def focus_tab(browser_key, window_id="", tab_id="", url="", timeout=10):
     if result.returncode == 0:
         return True
     if is_bookmark and url:
+        open_cmd = ["/usr/bin/open", "-a", spec["app_path"]]
+        if profile_dir:
+            open_cmd.extend(["--args", f"--profile-directory={profile_dir}", url])
+        else:
+            open_cmd.append(url)
         subprocess.run(
-            ["/usr/bin/open", "-a", spec["app_path"], url],
+            open_cmd,
             check=True,
             capture_output=True,
             text=True,

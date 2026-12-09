@@ -257,7 +257,51 @@ class WorkflowTests(unittest.TestCase):
     def test_ui_chromium_tabs_merge_filter_and_focus(self):
         import chromium
         cfg = dict(self.cfg, include_chrome=True, include_edge=False)
-        bm_file = self.root / "Bookmarks"
+        local_state = self.root / "Local State"
+        local_state.write_text(json.dumps({
+            "profile": {
+                "info_cache": {
+                    "Default": {"name": "Person 1", "gaia_given_name": "Personal", "is_using_default_name": True},
+                    "Profile 1": {"name": "Work", "gaia_given_name": "Alex", "is_using_default_name": False},
+                },
+                "last_active_profiles": ["Profile 1"],
+            }
+        }))
+        profile_names, single_active, active_order = chromium.read_profiles("chrome", local_state_path=str(local_state))
+        self.assertEqual(profile_names, {"Default": "Personal", "Profile 1": "Work"})
+        self.assertEqual(single_active, "Profile 1")
+        self.assertEqual(active_order, ["Profile 1"])
+
+        # Multi-profile open tab inference via Sessions/Session_*
+        multi_state = self.root / "Local State Multi"
+        multi_state.write_text(json.dumps({
+            "profile": {
+                "info_cache": {
+                    "Default": {"name": "Person 1", "gaia_given_name": "Personal", "is_using_default_name": True},
+                    "Profile 1": {"name": "Work", "gaia_given_name": "Alex", "is_using_default_name": False},
+                },
+                "last_active_profiles": ["Profile 1", "Default"],
+            }
+        }))
+        (self.root / "Profile 1" / "Sessions").mkdir(parents=True, exist_ok=True)
+        (self.root / "Profile 1" / "Sessions" / "Session_100").write_bytes(b"SNSS\x00https://work.example.com/app\x00")
+        (self.root / "Default" / "Sessions").mkdir(parents=True, exist_ok=True)
+        (self.root / "Default" / "Sessions" / "Session_100").write_bytes(b"SNSS\x00https://personal.example.com/repo\x00")
+        fake_jxa_out = json.dumps([
+            {"window_id": "10", "id": "t1", "url": "https://work.example.com/app", "title": "Work App"},
+            {"window_id": "10", "id": "t2", "url": "chrome://newtab/", "title": "New Tab"},
+            {"window_id": "20", "id": "t3", "url": "https://personal.example.com/repo", "title": "Personal Repo"},
+        ])
+        with patch("chromium.subprocess.run", return_value=subprocess.CompletedProcess([], 0, fake_jxa_out, "")):
+            open_rows, open_warns = chromium.read_open_tabs("chrome", local_state_path=str(multi_state))
+        self.assertFalse(open_warns)
+        by_open_title = {r["title"]: r for r in open_rows}
+        self.assertEqual(by_open_title["Work App"]["profile"], "Work")
+        self.assertEqual(by_open_title["New Tab"]["profile"], "Work")
+        self.assertEqual(by_open_title["Personal Repo"]["profile"], "Personal")
+        profile_dir = self.root / "Profile 1"
+        profile_dir.mkdir(exist_ok=True)
+        bm_file = profile_dir / "Bookmarks"
         bm_file.write_text(json.dumps({
             "roots": {
                 "bookmark_bar": {
@@ -271,14 +315,16 @@ class WorkflowTests(unittest.TestCase):
                 }
             }
         }))
-        bm_rows, bm_warns = chromium.read_bookmarks("chrome", str(bm_file))
+        bm_rows, bm_warns = chromium.read_bookmarks("chrome", str(bm_file), local_state_path=str(local_state))
         self.assertFalse(bm_warns)
         self.assertEqual({r["title"] for r in bm_rows}, {"Case Viewer", "Seismic"})
-        self.assertTrue(all(r["status"] == "kept" and r["seen"] > 0 for r in bm_rows))
+        self.assertTrue(all(r["status"] == "kept" and r["seen"] > 0 and r["profile"] == "Work" and r["profile_dir"] == "Profile 1" for r in bm_rows))
 
         chrome_rows = [{
             "browser": "chrome",
             "space": "BROWSER:CHROME",
+            "profile": "Work",
+            "profile_dir": "Profile 1",
             "id": "c1",
             "window_id": "42",
             "url": "https://chrome.example.com",
@@ -296,7 +342,9 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn("Chrome Docs", by_title)
             self.assertIn("Case Viewer", by_title)
             self.assertEqual(by_title["Chrome Docs"]["browser"], "chrome")
-            self.assertEqual(by_title["Chrome Docs"]["space_badge.text"], "")
+            self.assertEqual(by_title["Chrome Docs"]["space_badge.text"], "Work")
+            self.assertEqual(by_title["Case Viewer"]["space_badge.text"], "Work")
+            self.assertEqual(by_title["Case Viewer"]["profile_dir"], "Profile 1")
             self.assertEqual(
                 by_title["Chrome Docs"]["browser_icon.image"],
                 {"type": "fileicon", "src": "/Applications/Google Chrome.app"},
@@ -334,17 +382,20 @@ class WorkflowTests(unittest.TestCase):
             subprocess.CompletedProcess([], 1, "", "not found"),
             subprocess.CompletedProcess([], 0, "", ""),
         ]) as run_mock:
-            chromium.focus_tab("chrome", tab_id="bm:abc123", url="https://case.example.com")
-            self.assertEqual(run_mock.call_args_list[1].args[0], ["/usr/bin/open", "-a", "/Applications/Google Chrome.app", "https://case.example.com"])
+            chromium.focus_tab("chrome", tab_id="bm:abc123", url="https://case.example.com", profile_dir="Profile 1")
+            self.assertEqual(
+                run_mock.call_args_list[1].args[0],
+                ["/usr/bin/open", "-a", "/Applications/Google Chrome.app", "--args", "--profile-directory=Profile 1", "https://case.example.com"],
+            )
 
         with patch("chromium.focus_tab", return_value=True) as focus_mock:
             res = w.ui_focus_action(
                 cfg, "BROWSER:CHROME", "c1", "Chrome Docs", "Chrome",
-                browser="chrome", window_id="42", url="https://chrome.example.com",
+                browser="chrome", window_id="42", url="https://chrome.example.com", profile_dir="Profile 1",
             )
             self.assertEqual(res, {"finish": {}})
             focus_mock.assert_called_once_with(
-                "chrome", window_id="42", tab_id="c1", url="https://chrome.example.com"
+                "chrome", window_id="42", tab_id="c1", url="https://chrome.example.com", profile_dir="Profile 1"
             )
 
     def test_ui_focus_action_success_and_error(self):

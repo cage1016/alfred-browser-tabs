@@ -575,10 +575,13 @@ def build_ui_rows(config, space_filter="ALL", status_filter="ALL", sort_mode=DEF
             favicon_image = {"type": "symbol", "src": "safari"}
         if browser_key in chromium.BROWSERS:
             browser_app_path = chromium.BROWSERS[browser_key]["app_path"]
-            badge_text = ""
+            profile_label = row.get("profile", "")
+            badge_text = profile_label
+            search_context = f"{space_label} {profile_label}".strip()
         else:
             browser_app_path = os.path.expanduser(config.get("app_path", "/Applications/Yab.app"))
             badge_text = space_label if show_space_badge else ""
+            search_context = space_label
         browser_icon_image = {"type": "fileicon", "src": browser_app_path} if show_space_badge else None
         ui_rows.append({
             "uid": f"{row['space']}:{row['id']}",
@@ -590,9 +593,10 @@ def build_ui_rows(config, space_filter="ALL", status_filter="ALL", sort_mode=DEF
             "title.text": title,
             "url_label.text": row["url"],
             "space_badge.text": badge_text,
-            "search_text": build_search_text(title, space_label),
+            "search_text": build_search_text(title, search_context),
             "browser": browser_key,
             "window_id": str(row.get("window_id", "")),
+            "profile_dir": str(row.get("profile_dir", "")),
             "space": row["space"],
             "tab_id": row["id"],
             "url": row["url"],
@@ -655,12 +659,13 @@ def ui_load_action(config, space_filter="ALL", status_filter="ALL", sort_mode=DE
         }
 
 
-def ui_focus_action(config, space, tab_id, title="", space_label="", browser="yab", window_id="", url=""):
+def ui_focus_action(config, space, tab_id, title="", space_label="", browser="yab", window_id="", url="", profile_dir=""):
     space = _clean_arg(space)
     tab_id = _clean_arg(tab_id)
     browser = _clean_arg(browser).lower() or "yab"
     window_id = _clean_arg(window_id)
     url = _clean_arg(url)
+    profile_dir = _clean_arg(profile_dir)
     if not space or not tab_id:
         return {
             "update": {
@@ -671,7 +676,7 @@ def ui_focus_action(config, space, tab_id, title="", space_label="", browser="ya
         }
     try:
         if browser in chromium.BROWSERS:
-            chromium.focus_tab(browser, window_id=window_id, tab_id=tab_id, url=url)
+            chromium.focus_tab(browser, window_id=window_id, tab_id=tab_id, url=url, profile_dir=profile_dir)
         else:
             act(config, {"action": "focus", "space": space, "id": tab_id})
         return {"finish": {}}
